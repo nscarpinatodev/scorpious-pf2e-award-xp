@@ -1,4 +1,4 @@
-import { MODULE_ID, computeEncounterXP } from "./xp-calculator.js";
+import { MODULE_ID, computeEncounterXP, getEncounterAward } from "./xp-calculator.js";
 import { AwardXPApp } from "./award-app.js";
 
 /* -------------------------------------------- */
@@ -18,7 +18,8 @@ Hooks.once("init", () => {
   // Public API for macros and other modules.
   game.modules.get(MODULE_ID).api = {
     openAwardDialog: (config) => AwardXPApp.open(config),
-    computeEncounterXP
+    computeEncounterXP,
+    getEncounterAward
   };
 });
 
@@ -29,47 +30,42 @@ Hooks.once("init", () => {
 Hooks.on("preDeleteCombat", (combat) => {
   if (!game.user.isGM) return;
   if (!game.settings.get(MODULE_ID, "autoPromptOnCombatEnd")) return;
+  if (!combat.started) return; // an encounter that was only staged, never run
 
-  const data = computeEncounterXP(combat);
-  if (!data) return; // nothing to award (no PCs or no opposition)
+  const award = getEncounterAward(combat);
+  if (!award) return; // nothing to award (no PCs or no opposition)
 
-  const { pcs, result } = data;
-  const rating = result.rating;
-  const prettyRating = rating.charAt(0).toUpperCase() + rating.slice(1);
+  // Threat labels are shared by the PF2e and SF2e systems.
+  const rating = game.i18n.localize(`PF2E.Encounter.Budget.Threats.${award.rating}`);
 
   AwardXPApp.open({
-    xp: result.xpPerPlayer,
-    reason: game.i18n.format("SCORPXP.Encounter.Reason", { rating: prettyRating }),
-    rating: prettyRating,
+    xp: award.xp,
+    reason: game.i18n.format("SCORPXP.Encounter.Reason", { rating }),
+    rating,
     isEncounter: true,
-    recipients: pcs
+    recipients: award.recipients
   });
 });
 
 /* -------------------------------------------- */
-/*  Manual entry point in the Combat Tracker    */
+/*  Manual entry point in the token controls    */
 /* -------------------------------------------- */
 
 Hooks.on("getSceneControlButtons", (controls) => {
   if (!game.user.isGM) return;
 
-  const tool = {
+  // Scene controls are a record keyed by control name (v13+); attach to the
+  // token layer's toolset.
+  const tools = controls.tokens?.tools;
+  if (!tools) return;
+
+  tools["scorpious-award-xp"] = {
     name: "scorpious-award-xp",
     title: "SCORPXP.Control.AwardXP",
     icon: "fa-solid fa-trophy",
+    order: Object.keys(tools).length,
     button: true,
     visible: true,
-    onChange: () => AwardXPApp.open(),
-    onClick: () => AwardXPApp.open()
+    onChange: () => AwardXPApp.open()
   };
-
-  // v13 scene controls are an object keyed by control name; older shapes use
-  // an array. Support both, and attach to the token layer's toolset.
-  const tokenControl = Array.isArray(controls)
-    ? controls.find((c) => c.name === "token" || c.name === "tokens")
-    : controls.tokens ?? controls.token;
-  if (!tokenControl) return;
-
-  if (Array.isArray(tokenControl.tools)) tokenControl.tools.push(tool);
-  else if (tokenControl.tools) tokenControl.tools[tool.name] = tool;
 });

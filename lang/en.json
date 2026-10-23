@@ -15,6 +15,7 @@
   "SCORPXP.Dialog.AwardButton": "Award XP",
   "SCORPXP.Dialog.NoRecipients": "No eligible characters found.",
   "SCORPXP.Dialog.DefaultReason": "XP Award",
+  "SCORPXP.Dialog.RecipientMeta": "Lv {level} · {xp}/{max} XP",
 
   "SCORPXP.Preset.Encounter": "Combat Encounter",
   "SCORPXP.Preset.Minor": "Minor Accomplishment",

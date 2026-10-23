@@ -1,16 +1,16 @@
-import { MODULE_ID, awardXP } from "./xp-calculator.js";
+import { MODULE_ID, awardXP, isReallyPC } from "./xp-calculator.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const { renderTemplate } = foundry.applications.handlebars;
 
 /**
- * Preset accomplishment awards (Gamemastery Guide values). The "encounter"
- * preset uses whatever XP value the dialog was opened with.
+ * Preset accomplishment awards (GM Core Table 10-8; identical in PF2e and SF2e).
+ * The "encounter" preset uses whatever XP value the dialog was opened with.
  */
 const AWARD_PRESETS = {
   minor: { xp: 10, label: "SCORPXP.Preset.Minor" },
   moderate: { xp: 30, label: "SCORPXP.Preset.Moderate" },
-  major: { xp: 40, label: "SCORPXP.Preset.Major" }
+  major: { xp: 80, label: "SCORPXP.Preset.Major" }
 };
 
 /**
@@ -37,7 +37,7 @@ export class AwardXPApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static DEFAULT_OPTIONS = {
-    id: "scorpious-award-xp",
+    id: "scorpious-award-xp-{id}",
     tag: "form",
     classes: ["scorpious-award-xp"],
     window: {
@@ -46,6 +46,9 @@ export class AwardXPApp extends HandlebarsApplicationMixin(ApplicationV2) {
       resizable: true
     },
     position: { width: 460, height: "auto" },
+    actions: {
+      toggleAll: AwardXPApp.#onToggleAll
+    },
     form: {
       handler: AwardXPApp.#onSubmit,
       closeOnSubmit: true
@@ -58,13 +61,19 @@ export class AwardXPApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** @override */
   async _prepareContext() {
+    // Start on the encounter award, a custom amount if one was passed in, or
+    // otherwise the first preset, so the XP field always matches the selection.
+    const awardType = this.config.isEncounter ? "encounter" : this.config.xp > 0 ? "custom" : "minor";
     const presets = Object.entries(AWARD_PRESETS).map(([key, p]) => ({
       key,
       xp: p.xp,
-      label: game.i18n.localize(p.label)
+      label: game.i18n.localize(p.label),
+      selected: key === awardType
     }));
     return {
-      xp: this.config.xp,
+      xp: AWARD_PRESETS[awardType]?.xp ?? this.config.xp,
+      xpReadOnly: awardType !== "custom",
+      customSelected: awardType === "custom",
       reason: this.config.reason,
       rating: this.config.rating,
       isEncounter: this.config.isEncounter,
@@ -74,8 +83,11 @@ export class AwardXPApp extends HandlebarsApplicationMixin(ApplicationV2) {
         id: a.id,
         name: a.name,
         img: a.img,
-        level: a.level ?? a.system.details.level.value,
-        xp: a.system.details.xp.value
+        meta: game.i18n.format("SCORPXP.Dialog.RecipientMeta", {
+          level: a.level ?? a.system.details.level.value,
+          xp: a.system.details.xp.value,
+          max: a.system.details.xp.max ?? 1000
+        })
       }))
     };
   }
@@ -97,14 +109,16 @@ export class AwardXPApp extends HandlebarsApplicationMixin(ApplicationV2) {
       // Custom leaves the value editable and untouched.
       xpInput.readOnly = ev.target.value !== "custom";
     });
+  }
 
-    // "Select all / none" toggle for recipients.
-    html.querySelector("[data-action=toggleAll]")?.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      const boxes = html.querySelectorAll("input[name=recipient]");
-      const anyUnchecked = [...boxes].some((b) => !b.checked);
-      boxes.forEach((b) => (b.checked = anyUnchecked));
-    });
+  /**
+   * "Select all / none" toggle for recipients.
+   * @this {AwardXPApp}
+   */
+  static #onToggleAll() {
+    const boxes = this.element.querySelectorAll("input[name=recipient]");
+    const anyUnchecked = [...boxes].some((b) => !b.checked);
+    boxes.forEach((b) => (b.checked = anyUnchecked));
   }
 
   /**
@@ -157,7 +171,7 @@ export class AwardXPApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** Convenience opener used by the public API and controls. */
   static open(config = {}) {
-    return new AwardXPApp(config).render(true);
+    return new AwardXPApp(config).render({ force: true });
   }
 }
 
@@ -168,5 +182,5 @@ export class AwardXPApp extends HandlebarsApplicationMixin(ApplicationV2) {
  */
 function defaultRecipients() {
   const members = game.actors?.party?.members ?? [];
-  return members.filter((a) => a.type === "character" && a.alliance === "party");
+  return members.filter((a) => a.alliance === "party" && isReallyPC(a));
 }
