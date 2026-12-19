@@ -14,6 +14,8 @@ A Foundry VTT module for **Pathfinder 2e** and **Starfinder 2e** that automatica
 
 - Foundry VTT v13+ (built for v14)
 - Pathfinder 2e or Starfinder 2e system
+- [Scorpious187's Module Library](https://github.com/nscarpinatodev/scorpious187s-lib)
+  v0.3.0+ (update notifications)
 
 ## Usage
 
