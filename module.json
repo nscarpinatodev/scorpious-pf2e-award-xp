@@ -4,7 +4,7 @@
   "description": "Automatically calculates and awards XP for combat encounters in Pathfinder 2e and Starfinder 2e, with a UI for granting XP for social encounters, accomplishments, or any custom reason.",
   "version": "0.2.0",
   "compatibility": {
-    "minimum": "13",
+    "minimum": "14",
     "verified": "14"
   },
   "relationships": {

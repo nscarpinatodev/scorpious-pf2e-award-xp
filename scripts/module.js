@@ -54,7 +54,7 @@ Hooks.on("preDeleteCombat", (combat) => {
 Hooks.on("getSceneControlButtons", (controls) => {
   if (!game.user.isGM) return;
 
-  // Scene controls are a record keyed by control name (v13+); attach to the
+  // Scene controls are a record keyed by control name; attach to the
   // token layer's toolset.
   const tools = controls.tokens?.tools;
   if (!tools) return;
